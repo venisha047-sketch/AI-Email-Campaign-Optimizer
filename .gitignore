@@ -1,0 +1,14 @@
+# Backend
+__pycache__/
+*.pyc
+.env
+*.db
+venv/
+.pytest_cache/
+
+# Frontend
+node_modules/
+build/
+.env.local
+coverage/
+

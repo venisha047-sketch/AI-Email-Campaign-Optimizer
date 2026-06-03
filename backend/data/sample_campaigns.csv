@@ -1,0 +1,31 @@
+campaign_name,sent_date,subject_line,recipient_count,open_count,click_count,conversion_count,send_hour,send_day_of_week,audience_segment,campaign_type
+Back to School Sale,2024-08-01,Back to school 30% off everything,12000,2640,528,158,10,Tuesday,Premium,Promotional
+Fall Clearance,2024-09-05,Everything must go - fall clearance event,8500,1445,180,36,14,Wednesday,Standard,Promotional
+Holiday Gift Guide,2024-11-15,Your guide to the perfect holiday gift,15000,3600,864,216,9,Thursday,Premium,Newsletter
+New Year Fresh Start,2024-12-28,Start 2025 fresh - 25% off your first order,10000,1200,120,24,11,Monday,Standard,Promotional
+Spring Collection,2024-03-20,New spring styles just arrived,9000,2070,414,124,13,Friday,Premium,Promotional
+Summer Flash Sale,2024-06-10,48 hours only - 40% off everything,11000,3080,616,185,10,Tuesday,Premium,Promotional
+Member Exclusive,2024-04-12,Members only: 50% off today,6000,1440,216,72,15,Wednesday,Premium,Promotional
+Last Chance Sale,2024-07-31,Final day to save big,13000,2730,410,123,12,Thursday,Standard,Promotional
+Weekend Deal,2024-05-17,This weekend only - Friday special offer,7500,900,90,22,16,Friday,Standard,Promotional
+Flash Friday,2024-02-16,24 hours only - flash sale alert,10500,2310,462,139,10,Saturday,Premium,Promotional
+Welcome Series,2024-01-10,Welcome! Here's 20% off your first purchase,5000,2000,600,240,9,Monday,Standard,Promotional
+Product Launch,2024-02-28,Introducing our most-requested product yet,18000,4320,1512,453,10,Tuesday,Premium,Newsletter
+Re-Engagement,2024-03-05,We miss you - come back for 30% off,25000,2500,500,125,11,Wednesday,Free,Promotional
+Loyalty Reward,2024-04-20,Your VIP reward: exclusive early access,4000,1480,296,88,9,Tuesday,Premium,Promotional
+Cart Abandonment,2024-05-08,Forgot something? Your cart is waiting,8000,2720,816,204,13,Thursday,Standard,Promotional
+Birthday Campaign,2024-06-22,Happy birthday - a special gift from us,3000,1320,330,99,10,Saturday,Premium,Promotional
+Seasonal Newsletter,2024-07-01,Summer edition: trends and tips from us,20000,3200,480,96,14,Wednesday,Standard,Newsletter
+Referral Program,2024-08-15,Invite friends and earn $20 credit each,15000,2250,675,202,11,Tuesday,Premium,Newsletter
+Product Update,2024-09-01,Big update: 5 new features you'll love,12000,3360,1344,403,10,Monday,Premium,Newsletter
+Clearance Weekend,2024-09-20,Final clearance - up to 70% off,9500,1425,285,71,9,Saturday,Standard,Promotional
+Fall Preview,2024-10-01,Fall is here - shop the new collection,11500,2645,529,158,10,Tuesday,Premium,Promotional
+Halloween Special,2024-10-25,Spooky savings - 31% off for Halloween,8000,2080,416,125,11,Friday,Standard,Promotional
+November Newsletter,2024-11-01,November picks - editor's top selections,16000,2880,576,115,14,Friday,Premium,Newsletter
+Black Friday Preview,2024-11-20,Black Friday is coming - get ready!,22000,5940,1782,534,9,Thursday,Premium,Promotional
+Cyber Monday,2024-12-02,Cyber Monday deals live now,20000,5000,2000,600,10,Monday,Premium,Promotional
+Year in Review,2024-12-15,Your year in review - thank you!,18000,4500,450,45,11,Sunday,Premium,Newsletter
+Winter Sale,2025-01-05,January winter sale starts today,10000,2100,420,126,10,Sunday,Standard,Promotional
+Valentine Preview,2025-01-25,Valentine's Day ideas - shop early and save,9000,2070,414,124,13,Saturday,Premium,Promotional
+February Flash,2025-02-10,Valentine's flash sale - 48 hours only,7500,1875,375,112,10,Monday,Premium,Promotional
+Spring Kickoff,2025-03-01,Spring is here - new arrivals just landed,11000,2530,506,151,10,Saturday,Premium,Promotional

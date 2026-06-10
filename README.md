@@ -97,44 +97,66 @@ Recommended stack (all have free tiers):
 | Layer | Service |
 |---|---|
 | Frontend | Vercel |
-| Backend | Render |
+| Backend | Fly.io |
 | Database | Supabase PostgreSQL |
 | AI | Google AI Studio (Gemini) |
 
 ### 1. Supabase (Database)
 
 1. Create a project at https://supabase.com
-2. Copy the **Database URI** from Project Settings → Database → Connection string → URI
+2. Copy the **Connection pooling → Transaction mode** URI (port `6543`)
 3. Replace `[YOUR-PASSWORD]` with your database password
 4. Tables are created automatically on backend startup via `init_db()`
 
-### 2. Render Backend (free alternative to Railway)
+Example pooler URL:
 
-1. Go to https://render.com → sign in with GitHub
-2. **New → Blueprint** (uses `render.yaml`) or **New Web Service**
-3. Connect repo `AI-Email-Campaign-Optimizer`, set **Root Directory** to `backend`
-4. Add environment variables:
-
-```
-GEMINI_API_KEY=your_key_from_aistudio.google.com
+```env
 DATABASE_URL=postgresql://postgres.YOUR_REF:YOUR_PASSWORD@aws-0-us-east-1.pooler.supabase.com:6543/postgres
-CORS_ORIGINS=https://your-app.vercel.app
-GEMINI_MODEL=gemini-2.5-flash-lite
-MAX_CAMPAIGNS_PER_UPLOAD=500
-LOG_LEVEL=INFO
 ```
 
-Use Supabase **Connection pooling → Transaction mode** URI (port `6543`), not the direct `db.xxx.supabase.co` URL.
+### 2. Fly.io Backend (free, no Render needed)
 
-Render uses `backend/Procfile`:
+Everything is already configured in `backend/Dockerfile`, `backend/fly.toml`, and `.github/workflows/deploy-backend.yml`.
 
-```Procfile
-web: uvicorn main:app --host 0.0.0.0 --port $PORT
+**One-time setup (5 minutes):**
+
+1. Create a free account at https://fly.io
+2. Install the CLI:
+
+```bash
+curl -L https://fly.io/install.sh | sh
 ```
 
-Copy your Render URL (e.g. `https://email-campaign-optimizer-api.onrender.com`).
+3. Log in and create the app:
 
-**If deploy fails:** confirm Root Directory is `backend`, env vars are set, and the latest code is pushed to GitHub.
+```bash
+fly auth login
+cd backend
+fly launch --no-deploy --copy-config --name ai-email-campaign-optimizer-api --region iad
+```
+
+4. Set secrets (reads from your local `backend/.env`):
+
+```bash
+# In backend/.env, set CORS_ORIGINS to your Vercel URL first, e.g.:
+# CORS_ORIGINS=https://your-app.vercel.app
+
+./set-fly-secrets.sh
+fly deploy
+```
+
+5. Enable GitHub auto-deploy:
+   - Fly.io dashboard → Account → Access Tokens → Create token
+   - GitHub repo → Settings → Secrets → Actions → New secret `FLY_API_TOKEN`
+   - Push to `main` and the workflow deploys automatically
+
+Your API URL will be:
+
+```text
+https://ai-email-campaign-optimizer-api.fly.dev
+```
+
+Test: `https://ai-email-campaign-optimizer-api.fly.dev/health`
 
 ### 3. Vercel Frontend
 
@@ -143,10 +165,10 @@ Copy your Render URL (e.g. `https://email-campaign-optimizer-api.onrender.com`).
 3. Add environment variable:
 
 ```
-REACT_APP_API_BASE_URL=https://your-render-service.onrender.com
+REACT_APP_API_BASE_URL=https://ai-email-campaign-optimizer-api.fly.dev
 ```
 
-4. Deploy, then go back to Render and set `CORS_ORIGINS` to your Vercel URL
+4. Redeploy Vercel, then confirm `CORS_ORIGINS` in Fly secrets matches your Vercel URL
 
 `frontend/vercel.json` handles SPA rewrites to `index.html`.
 

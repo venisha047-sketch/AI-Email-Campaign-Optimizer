@@ -23,6 +23,14 @@ def _safe_rate(numerator: float, denominator: float) -> float:
     return round((numerator / denominator) * 100, 2)
 
 
+def _month_key(sent_date) -> str:
+    if sent_date is None:
+        raise ValueError("sent_date is required")
+    if hasattr(sent_date, "strftime"):
+        return sent_date.strftime("%Y-%m")
+    return datetime.fromisoformat(str(sent_date)).strftime("%Y-%m")
+
+
 def _hour_display(hour: Optional[int]) -> str:
     if hour is None:
         return "N/A"
@@ -103,7 +111,7 @@ def get_summary() -> dict:
         if row["send_day_of_week"] is not None and row["send_hour"] is not None:
             send_time_groups[(row["send_day_of_week"], row["send_hour"])].append(row["open_rate"])
         if row["sent_date"]:
-            month_key = datetime.fromisoformat(row["sent_date"]).strftime("%Y-%m")
+            month_key = _month_key(row["sent_date"])
             monthly_groups[month_key].append(row["open_rate"])
 
     best_segment_name, best_segment_rows = max(
@@ -257,7 +265,7 @@ def get_trends() -> dict:
     for row in rows:
         if not row["sent_date"]:
             continue
-        month_key = datetime.fromisoformat(row["sent_date"]).strftime("%Y-%m")
+        month_key = _month_key(row["sent_date"])
         monthly_segment[month_key][row["audience_segment"]].append(row["open_rate"])
     trends = []
     for month_key in sorted(monthly_segment):

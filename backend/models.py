@@ -145,6 +145,11 @@ class EmailBodyVariant(BaseModel):
     word_count: int
     predicted_ctr: float
 
+    @field_validator("predicted_ctr", mode="before")
+    @classmethod
+    def parse_ctr(cls, v) -> float:
+        return float(str(v).rstrip("%").strip())
+
 
 class EmailBodies(BaseModel):
     casual: EmailBodyVariant
@@ -154,9 +159,19 @@ class EmailBodies(BaseModel):
 
 class AlternativeTime(BaseModel):
     hour: int
-    hour_display: str
+    hour_display: Optional[str] = None
     day: str
-    confidence_pct: int
+    confidence_pct: Optional[int] = None
+
+    @field_validator("hour_display", mode="before")
+    @classmethod
+    def default_hour_display(cls, v, info) -> str:
+        if v:
+            return str(v)
+        hour = (info.data or {}).get("hour", 0)
+        suffix = "AM" if hour < 12 else "PM"
+        display_hour = hour if hour <= 12 else hour - 12
+        return f"{display_hour}:00 {suffix}"
 
 
 class SendTimeRecommendation(BaseModel):
@@ -168,6 +183,11 @@ class SendTimeRecommendation(BaseModel):
     reasoning: str
     alternative_times: List[AlternativeTime]
     timezone_note: str
+
+    @field_validator("predicted_open_rate_lift", mode="before")
+    @classmethod
+    def coerce_lift_to_str(cls, v) -> str:
+        return str(v)
 
 
 class PredictedMetrics(BaseModel):

@@ -7,13 +7,14 @@ import os
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-import anthropic
+from google import genai
+from google.genai import types as genai_types
 
 from database import get_db
 
 
 logger = logging.getLogger(__name__)
-MODEL = os.getenv("CLAUDE_MODEL", "claude-3-5-sonnet-20241022")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
 CACHE_TTL_HOURS = 72
 
 
@@ -23,8 +24,8 @@ class ClaudeServiceError(Exception):
 
 class ClaudeService:
     def __init__(self) -> None:
-        self.api_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
-        self.client = anthropic.Anthropic(api_key=self.api_key) if self.api_key else None
+        self.api_key = os.getenv("GEMINI_API_KEY", "").strip()
+        self.client: Optional[genai.Client] = genai.Client(api_key=self.api_key) if self.api_key else None
 
     def _cache_key(self, action: str, payload: Dict[str, Any]) -> str:
         serialized = json.dumps({"action": action, "payload": payload}, sort_keys=True)
@@ -57,32 +58,45 @@ class ClaudeService:
                 (cache_key, json.dumps(response_data), expires_at),
             )
 
-    def _request_json(self, action: str, prompt: str, payload: Dict[str, Any], max_tokens: int) -> Any:
+    def _ensure_client(self) -> None:
+        if self.client is None:
+            api_key = os.getenv("GEMINI_API_KEY", "").strip()
+            if api_key:
+                self.client = genai.Client(api_key=api_key)
+
+    def _request_json(self, action: str, prompt: str, payload: Dict[str, Any]) -> Any:
+        self._ensure_client()
         cache_key = self._cache_key(action, payload)
         cached = self._get_cache(cache_key)
         if cached is not None:
             return cached
         if not self.client:
-            raise ClaudeServiceError("AI service configuration error. Contact support.")
+            raise ClaudeServiceError("AI service configuration error. Add GEMINI_API_KEY to your environment.")
         last_error: Optional[Exception] = None
         for attempt in range(2):
             try:
-                message = self.client.messages.create(
+                response = self.client.models.generate_content(
                     model=MODEL,
-                    max_tokens=max_tokens,
-                    messages=[{"role": "user", "content": prompt}],
+                    contents=prompt,
+                    config=genai_types.GenerateContentConfig(
+                        temperature=0.7,
+                        response_mime_type="application/json",
+                    ),
                 )
-                response_text = "".join(
-                    block.text for block in message.content if getattr(block, "type", None) == "text"
-                )
+                response_text = response.text.strip()
+                if response_text.startswith("```"):
+                    lines = response_text.splitlines()
+                    response_text = "\n".join(
+                        line for line in lines if not line.startswith("```")
+                    ).strip()
                 parsed = json.loads(response_text)
                 self._set_cache(cache_key, parsed)
                 return parsed
             except json.JSONDecodeError as exc:
                 last_error = exc
-                logger.warning("Malformed Claude JSON on attempt %s for %s", attempt + 1, action)
+                logger.warning("Malformed Gemini JSON on attempt %s for %s", attempt + 1, action)
             except Exception as exc:
-                logger.exception("Claude request failed for %s", action)
+                logger.exception("Gemini request failed for %s", action)
                 raise ClaudeServiceError("AI service temporarily unavailable. Try again in a moment.") from exc
         raise ClaudeServiceError("AI response was malformed after retry.") from last_error
 
@@ -122,7 +136,7 @@ Keep subject lines between 35 and 65 characters, avoid spam phrasing, and rank b
             "tone": tone,
             "top_subjects": top_performing_subjects[:10],
         }
-        return self._request_json("subject_lines", prompt, payload, 1200)
+        return self._request_json("subject_lines", prompt, payload)
 
     def generate_email_bodies(
         self,
@@ -150,7 +164,7 @@ Keep each body between 120 and 180 words.
             "campaign_goal": campaign_goal,
             "key_offer": key_offer,
         }
-        return self._request_json("email_bodies", prompt, payload, 2200)
+        return self._request_json("email_bodies", prompt, payload)
 
     def analyze_send_time(
         self,
@@ -178,7 +192,7 @@ alternative_times must contain exactly 2 entries.
             "campaign_type": campaign_type,
             "historical_performance": historical_performance[:20],
         }
-        return self._request_json("send_time", prompt, payload, 900)
+        return self._request_json("send_time", prompt, payload)
 
 
 claude_service = ClaudeService()

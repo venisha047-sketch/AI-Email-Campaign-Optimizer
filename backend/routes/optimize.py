@@ -41,6 +41,10 @@ def _serialize_optimization_row(row) -> dict:
     }
 
 
+def _to_float(val) -> float:
+    return float(str(val).rstrip("%").strip())
+
+
 @router.post("/generate", response_model=OptimizationResult)
 def generate_optimization(payload: OptimizationRequest):
     try:
@@ -62,7 +66,7 @@ def generate_optimization(payload: OptimizationRequest):
             subject_lines.append(
                 {
                     "subject": subject,
-                    "predicted_open_rate": round(float(item["predicted_open_rate"]), 1),
+                    "predicted_open_rate": round(_to_float(item["predicted_open_rate"]), 1),
                     "character_count": len(subject),
                     "tone_match": str(item["tone_match"]).strip(),
                     "power_words": [str(word) for word in item.get("power_words", [])],
@@ -85,9 +89,9 @@ def generate_optimization(payload: OptimizationRequest):
         raise HTTPException(status_code=status_code, detail=str(exc)) from exc
 
     best_subject = max(subject_lines, key=lambda item: item["predicted_open_rate"])
-    best_body = max(email_bodies.values(), key=lambda item: float(item["predicted_ctr"]))
-    predicted_open_rate = round(best_subject["predicted_open_rate"], 1)
-    predicted_ctr = round(float(best_body["predicted_ctr"]), 1)
+    best_body = max(email_bodies.values(), key=lambda item: _to_float(item["predicted_ctr"]))
+    predicted_open_rate = round(_to_float(best_subject["predicted_open_rate"]), 1)
+    predicted_ctr = round(_to_float(best_body["predicted_ctr"]), 1)
     predicted_metrics = {
         "predicted_open_rate": predicted_open_rate,
         "predicted_ctr": predicted_ctr,

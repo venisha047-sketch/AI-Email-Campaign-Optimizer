@@ -1,48 +1,43 @@
 import json
+from unittest.mock import Mock
 
-from services.claude_service import claude_service
+from services.gemini_service import gemini_service
 
 
 def test_generate_optimization_and_update_actuals(client, monkeypatch):
     client.post("/api/campaigns/load-sample")
 
-    monkeypatch.setattr(
-        claude_service,
-        "generate_subject_lines",
-        lambda **_: [
-            {"subject": "Exclusive access starts Tuesday morning", "predicted_open_rate": 30.4, "tone_match": "Professional", "power_words": ["exclusive"]},
-            {"subject": "Your next upgrade comes with 25% savings", "predicted_open_rate": 28.1, "tone_match": "Professional", "power_words": ["savings"]},
-            {"subject": "A smarter send for your best customers", "predicted_open_rate": 27.0, "tone_match": "Professional", "power_words": ["smarter"]},
-            {"subject": "Plan the campaign your premium audience wants", "predicted_open_rate": 25.5, "tone_match": "Professional", "power_words": ["premium"]},
-            {"subject": "Ready to lift opens with a sharper offer?", "predicted_open_rate": 24.8, "tone_match": "Professional", "power_words": ["lift"]},
+    subject_lines = [
+        {"subject": "Exclusive access starts Tuesday morning", "predicted_open_rate": 30.4, "tone_match": "Professional", "power_words": ["exclusive"]},
+        {"subject": "Your next upgrade comes with 25% savings", "predicted_open_rate": 28.1, "tone_match": "Professional", "power_words": ["savings"]},
+        {"subject": "A smarter send for your best customers", "predicted_open_rate": 27.0, "tone_match": "Professional", "power_words": ["smarter"]},
+        {"subject": "Plan the campaign your premium audience wants", "predicted_open_rate": 25.5, "tone_match": "Professional", "power_words": ["premium"]},
+        {"subject": "Ready to lift opens with a sharper offer?", "predicted_open_rate": 24.8, "tone_match": "Professional", "power_words": ["lift"]},
+    ]
+    email_bodies = {
+        "casual": {"subject_complement": "Quick win", "body": "Casual body copy", "cta": "Shop Now", "word_count": 140, "predicted_ctr": 4.4},
+        "professional": {"subject_complement": "Professional follow-up", "body": "Professional body copy", "cta": "View Offer", "word_count": 150, "predicted_ctr": 4.9},
+        "urgent": {"subject_complement": "Urgent follow-up", "body": "Urgent body copy", "cta": "Claim Now", "word_count": 145, "predicted_ctr": 5.1},
+    }
+    send_time = {
+        "best_hour": 10,
+        "best_hour_display": "10:00 AM",
+        "best_day": "Tuesday",
+        "confidence_pct": 87,
+        "predicted_open_rate_lift": "+8.3%",
+        "reasoning": "Tuesday mornings perform best.",
+        "alternative_times": [
+            {"hour": 14, "hour_display": "2:00 PM", "day": "Wednesday", "confidence_pct": 74},
+            {"hour": 9, "hour_display": "9:00 AM", "day": "Thursday", "confidence_pct": 68},
         ],
-    )
-    monkeypatch.setattr(
-        claude_service,
-        "generate_email_bodies",
-        lambda **_: {
-            "casual": {"subject_complement": "Quick win", "body": "Casual body copy", "cta": "Shop Now", "word_count": 140, "predicted_ctr": 4.4},
-            "professional": {"subject_complement": "Professional follow-up", "body": "Professional body copy", "cta": "View Offer", "word_count": 150, "predicted_ctr": 4.9},
-            "urgent": {"subject_complement": "Urgent follow-up", "body": "Urgent body copy", "cta": "Claim Now", "word_count": 145, "predicted_ctr": 5.1},
-        },
-    )
-    monkeypatch.setattr(
-        claude_service,
-        "analyze_send_time",
-        lambda **_: {
-            "best_hour": 10,
-            "best_hour_display": "10:00 AM",
-            "best_day": "Tuesday",
-            "confidence_pct": 87,
-            "predicted_open_rate_lift": "+8.3%",
-            "reasoning": "Tuesday mornings perform best.",
-            "alternative_times": [
-                {"hour": 14, "hour_display": "2:00 PM", "day": "Wednesday", "confidence_pct": 74},
-                {"hour": 9, "hour_display": "9:00 AM", "day": "Thursday", "confidence_pct": 68},
-            ],
-            "timezone_note": "All times in EST",
-        },
-    )
+        "timezone_note": "All times in EST",
+    }
+
+    model = Mock()
+    model.models.generate_content.side_effect = [
+        Mock(text=json.dumps(output)) for output in (subject_lines, email_bodies, send_time)
+    ]
+    monkeypatch.setattr(gemini_service, "client", model)
 
     response = client.post(
         "/api/optimize/generate",

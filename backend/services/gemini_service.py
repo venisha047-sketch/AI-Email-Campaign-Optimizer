@@ -10,7 +10,10 @@ from typing import Any, Dict, List, Optional
 from google import genai
 from google.genai import types as genai_types
 
+from pydantic import ValidationError
+
 from database import get_db
+from services.gemini_responses import validate_response
 
 
 logger = logging.getLogger(__name__)
@@ -18,11 +21,11 @@ MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
 CACHE_TTL_HOURS = 72
 
 
-class ClaudeServiceError(Exception):
+class GeminiServiceError(Exception):
     pass
 
 
-class ClaudeService:
+class GeminiService:
     def __init__(self) -> None:
         self.api_key = os.getenv("GEMINI_API_KEY", "").strip()
         self.client: Optional[genai.Client] = genai.Client(api_key=self.api_key) if self.api_key else None
@@ -67,11 +70,14 @@ class ClaudeService:
     def _request_json(self, action: str, prompt: str, payload: Dict[str, Any]) -> Any:
         self._ensure_client()
         cache_key = self._cache_key(action, payload)
-        cached = self._get_cache(cache_key)
-        if cached is not None:
-            return cached
+        try:
+            cached = self._get_cache(cache_key)
+            if cached is not None:
+                return validate_response(action, cached)
+        except (json.JSONDecodeError, ValidationError):
+            logger.warning("Ignoring invalid cached Gemini response for %s", action)
         if not self.client:
-            raise ClaudeServiceError("AI service configuration error. Add GEMINI_API_KEY to your environment.")
+            raise GeminiServiceError("AI service configuration error. Add GEMINI_API_KEY to your environment.")
         last_error: Optional[Exception] = None
         for attempt in range(2):
             try:
@@ -89,16 +95,19 @@ class ClaudeService:
                     response_text = "\n".join(
                         line for line in lines if not line.startswith("```")
                     ).strip()
-                parsed = json.loads(response_text)
+                parsed = validate_response(action, json.loads(response_text))
                 self._set_cache(cache_key, parsed)
                 return parsed
             except json.JSONDecodeError as exc:
                 last_error = exc
                 logger.warning("Malformed Gemini JSON on attempt %s for %s", attempt + 1, action)
+            except ValidationError as exc:
+                logger.warning("Invalid Gemini response fields for %s", action)
+                raise GeminiServiceError("AI response did not match the required format.") from exc
             except Exception as exc:
                 logger.exception("Gemini request failed for %s", action)
-                raise ClaudeServiceError("AI service temporarily unavailable. Try again in a moment.") from exc
-        raise ClaudeServiceError("AI response was malformed after retry.") from last_error
+                raise GeminiServiceError("AI service temporarily unavailable. Try again in a moment.") from exc
+        raise GeminiServiceError("AI response was malformed after retry.") from last_error
 
     def generate_subject_lines(
         self,
@@ -125,7 +134,7 @@ TOP PERFORMING SUBJECT LINES:
 
 TASK:
 Generate exactly 5 unique subject lines. Respond with a JSON array only.
-Each item must include subject, predicted_open_rate, tone_match, and power_words.
+Each item must include subject, predicted_open_rate (0-100), tone_match (string), and power_words (string array).
 Keep subject lines between 35 and 65 characters, avoid spam phrasing, and rank best to worst.
 """
         payload = {
@@ -185,7 +194,9 @@ Analyze this historical data for {segment} customers and {campaign_type} campaig
 Return JSON only with:
 best_hour, best_hour_display, best_day, confidence_pct, predicted_open_rate_lift,
 reasoning, alternative_times, timezone_note.
-alternative_times must contain exactly 2 entries.
+Use integer hours (0-23), integer confidence percentages (0-100), and a string
+for predicted_open_rate_lift such as "+2.5%". Return exactly 2 alternative_times
+objects with hour, hour_display, day, and confidence_pct.
 """
         payload = {
             "segment": segment,
@@ -195,4 +206,4 @@ alternative_times must contain exactly 2 entries.
         return self._request_json("send_time", prompt, payload)
 
 
-claude_service = ClaudeService()
+gemini_service = GeminiService()

@@ -1,6 +1,40 @@
 # AI Email Campaign Optimizer
 
-Production-ready full-stack application for uploading historical email campaign data, surfacing analytics, and generating Gemini-powered subject lines, email copy, and send-time recommendations.
+This prototype helps a marketer plan the next email using past campaign results. It combines historical open and click rates with Gemini suggestions for subject lines, copy and send times.
+
+**Python · FastAPI · Pydantic · React · TypeScript · Gemini · SQLite / PostgreSQL**
+
+![Dashboard showing campaign averages, segment comparisons and send times for 30 sample campaigns](docs/dashboard.jpg)
+
+## Try the sample workflow
+
+1. Start the [backend and frontend](#local-setup). Choose **Load Sample Data (30 campaigns)** on the upload page. You can explore the dashboard without a Gemini key.
+2. Compare open rates by segment and inspect the send-time heatmap. The screenshot above uses bundled sample data.
+3. Choose **New Campaign**, enter a goal and offer, then select **Generate Optimization**. This step requires a Gemini API key for uncached suggestions.
+4. Review five subject lines, three copy variations and a suggested send time. After sending the campaign separately, record actual open and click rates to compare them with the estimates.
+
+<details>
+<summary>See the campaign form with an example brief</summary>
+
+![Example campaign brief for a winter member preview](docs/optimize.jpg)
+
+</details>
+
+## What happens when Gemini returns a bad response?
+
+The [request helper](backend/services/gemini_service.py) handles subject lines, copy and send times separately. Each step has its own retry budget.
+
+| Response | Application behavior |
+| --- | --- |
+| Valid cached result | Revalidate and reuse it. Entries expire after 72 hours. |
+| Invalid cached result | Ignore it and request a fresh result. |
+| Malformed JSON | Log a warning and retry once. A second parsing failure stops that step. |
+| Valid JSON with missing fields or invalid values | Return a service error without retrying or caching it. |
+| Timeout reported by the model client | Return a service error without another application-level attempt. |
+
+The [response schemas](backend/services/gemini_responses.py) check fields, counts and ranges before caching. For example, a predicted open rate of 125% fails validation. A prediction of 25% can pass even if it is poorly supported.
+
+The [tests](backend/tests/test_gemini_service.py) use simulated model responses. The next evaluation is to have marketers review whether suggestions fit the brief and compare estimates with observed outcomes. Campaign lift has not been established.
 
 ## Architecture Overview
 
@@ -26,10 +60,12 @@ Data flow:
 
 ## Local Setup
 
+Run each command block from the repository root in a separate terminal. Use Python 3.11 and Node.js with npm. Keep API keys in the backend environment.
+
 ### Backend
 
 ```bash
-cd /Users/venishatrivedi/Documents/AI Email Campaign Optimizer/backend
+cd backend
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
@@ -57,13 +93,13 @@ DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@db.YOUR_PROJECT_REF.supabase.co
 SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 ```
 
-Get a free Gemini API key at https://aistudio.google.com (no credit card required).
+Create a Gemini API key in [Google AI Studio](https://aistudio.google.com) and add it to `backend/.env` for generation.
 
 ### Frontend
 
 ```bash
-cd /Users/venishatrivedi/Documents/AI Email Campaign Optimizer/frontend
-npm install
+cd frontend
+npm ci
 cp .env.local.example .env.local
 npm start
 ```
@@ -79,20 +115,22 @@ REACT_APP_API_BASE_URL=http://localhost:8000
 Backend:
 
 ```bash
-cd /Users/venishatrivedi/Documents/AI Email Campaign Optimizer/backend
-pytest
+cd backend
+source venv/bin/activate
+pip install -r requirements-dev.txt
+python -m pytest -q
 ```
 
 Frontend:
 
 ```bash
-cd /Users/venishatrivedi/Documents/AI Email Campaign Optimizer/frontend
+cd frontend
 npm test -- --watch=false
 ```
 
 ## Deployment
 
-Recommended stack (all have free tiers):
+Deployment options
 
 | Layer | Service |
 |---|---|
@@ -118,9 +156,9 @@ DATABASE_URL=postgresql://postgres.YOUR_REF:YOUR_PASSWORD@aws-0-us-east-1.pooler
 
 Everything is already configured in `backend/Dockerfile`, `backend/fly.toml`, and `.github/workflows/deploy-backend.yml`.
 
-**One-time setup (5 minutes):**
+**One-time setup**
 
-1. Create a free account at https://fly.io
+1. Create an account at https://fly.io
 2. Install the CLI:
 
 ```bash
@@ -150,7 +188,7 @@ fly deploy
    - GitHub repo → Settings → Secrets → Actions → New secret `FLY_API_TOKEN`
    - Push to `main` and the workflow deploys automatically
 
-Your API URL will be:
+Example API URL for the configured app name
 
 ```text
 https://ai-email-campaign-optimizer-api.fly.dev

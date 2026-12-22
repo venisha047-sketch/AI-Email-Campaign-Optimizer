@@ -14,7 +14,7 @@ from models import (
     UpdateActualsResponse,
 )
 from services.analytics_service import get_baseline_metrics
-from services.claude_service import ClaudeServiceError, claude_service
+from services.gemini_service import GeminiServiceError, gemini_service
 
 
 logger = logging.getLogger(__name__)
@@ -52,7 +52,7 @@ def generate_optimization(payload: OptimizationRequest):
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     try:
-        subjects = claude_service.generate_subject_lines(
+        subjects = gemini_service.generate_subject_lines(
             segment=payload.target_segment,
             campaign_type=payload.campaign_type,
             campaign_goal=payload.campaign_goal,
@@ -73,18 +73,18 @@ def generate_optimization(payload: OptimizationRequest):
                     "rank": idx,
                 }
             )
-        email_bodies = claude_service.generate_email_bodies(
+        email_bodies = gemini_service.generate_email_bodies(
             segment=payload.target_segment,
             campaign_type=payload.campaign_type,
             campaign_goal=payload.campaign_goal,
             key_offer=payload.key_offer,
         )
-        send_time = claude_service.analyze_send_time(
+        send_time = gemini_service.analyze_send_time(
             segment=payload.target_segment,
             campaign_type=payload.campaign_type,
             historical_performance=baseline["historical_send_times"],
         )
-    except ClaudeServiceError as exc:
+    except GeminiServiceError as exc:
         status_code = 401 if "configuration" in str(exc).lower() else 503
         raise HTTPException(status_code=status_code, detail=str(exc)) from exc
 
